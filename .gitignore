@@ -1,8 +1,24 @@
 ### IntelliJ IDEA ###
+.idea/
+*.iml
+*.ipr
+*.iws
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
 .kotlin
+
+### Compiled Java & Libraries ###
+*.class
+*.jar
+!lib/postgresql-42.7.7.jar
+*.war
+*.ear
+
+### Local Config & Secrets ###
+config/db.properties
+.env
+*.local.properties
 
 ### Eclipse ###
 .apt_generated
@@ -26,5 +42,6 @@ bin/
 ### VS Code ###
 .vscode/
 
-### Mac OS ###
+### OS ###
 .DS_Store
+Thumbs.db
