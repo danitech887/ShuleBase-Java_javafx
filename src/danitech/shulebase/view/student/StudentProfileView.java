@@ -3,6 +3,12 @@ package danitech.shulebase.view.student;
 import danitech.shulebase.util.AlertHelper;
 import danitech.shulebase.util.FormHelper;
 import danitech.shulebase.util.TableHelper;
+import danitech.shulebase.controller.student.StudentProfileController;
+import danitech.shulebase.dao.student.StudentInfoDao;
+
+
+
+
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
@@ -27,7 +33,7 @@ import java.util.function.Consumer;
 /**
  * Student admission & directory view aligned with {@code StudentInfo} ({@code student_info}).
  */
-public class ProfileTab {
+public class StudentProfileView {
     public record StudentRow(
             String registrationNo,
             String assessmentNumber,
@@ -69,6 +75,7 @@ public class ProfileTab {
     private final TextField addressField;
     private final TextField classTeacherField;
 
+    private final Label directoryCountLabel;
     private final TextField searchField;
     private final ComboBox<String> gradeFilterCombo;
     private final ComboBox<String> streamFilterCombo;
@@ -81,8 +88,17 @@ public class ProfileTab {
     private Consumer<StudentRow> onDeleteStudent;
     private Consumer<StudentRow> onStudentSelected;
     private Runnable onGenerateNextRegNo;
+    private Runnable onBackToDashboard;
 
-    public ProfileTab() {
+
+    private final long schoolId = danitech.shulebase.session.Sessions.getSchoolId();
+    private final String schoolName = danitech.shulebase.session.Sessions.getSchoolName();
+
+    StudentInfoDao studentInfoDao = new StudentInfoDao();
+
+
+
+    public StudentProfileView() {
         root = new SplitPane();
         root.setDividerPositions(0.35);
         root.setStyle("-fx-background-color: #f8fafc;");
@@ -90,6 +106,16 @@ public class ProfileTab {
         VBox formCard = new VBox(10);
         formCard.setPadding(new Insets(18));
         formCard.setStyle("-fx-background-color: white;");
+
+        Button backBtn = new Button("<- Back to Student Dashboard");
+        backBtn.setStyle(
+                "-fx-background-color: #f1f5f9; -fx-text-fill: #0f172a; " +
+                        "-fx-font-weight: bold; -fx-padding: 6 12; -fx-border-color: #cbd5e1; " +
+                        "-fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;"
+        );
+        backBtn.setOnAction(e -> {
+            if (onBackToDashboard != null) onBackToDashboard.run();
+        });
 
         Label formHeading = new Label("Student Admission & Details");
         formHeading.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0f172a;");
@@ -191,6 +217,7 @@ public class ProfileTab {
         VBox regBox = new VBox(4, regLbl, regRow);
 
         formCard.getChildren().addAll(
+                backBtn,
                 formHeading,
                 regBox,
                 FormHelper.labeledField("Assessment No. (NEMIS/UPI)", assessmentNumberField),
@@ -217,11 +244,20 @@ public class ProfileTab {
         tableCard.setPadding(new Insets(18));
         tableCard.setStyle("-fx-background-color: white; -fx-border-color: #e2e8f0;");
 
+        HBox tableHeader = new HBox(12);
+        tableHeader.setAlignment(Pos.CENTER_LEFT);
+
         Label tableHeading = new Label("Enrolled Students Directory (student_info)");
         tableHeading.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0f172a;");
+        HBox.setHgrow(tableHeading, Priority.ALWAYS);
+
+        directoryCountLabel = new Label("0 learners");
+        directoryCountLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #64748b;");
+
+        tableHeader.getChildren().addAll(tableHeading, directoryCountLabel);
 
         searchField = new TextField();
-        searchField.setPromptText("Search by reg no, assessment no, name, or phone...");
+        searchField.setPromptText("Search by reg no, assessment no, name, parent, or phone...");
         HBox.setHgrow(searchField, Priority.ALWAYS);
 
         gradeFilterCombo = new ComboBox<>();
@@ -234,6 +270,13 @@ public class ProfileTab {
         streamFilterCombo.setValue("All Streams");
         streamFilterCombo.setPrefWidth(120);
 
+        Button resetFiltersBtn = new Button("Reset");
+        resetFiltersBtn.setStyle(
+                "-fx-background-color: #f1f5f9; -fx-text-fill: #1e293b; " +
+                        "-fx-font-weight: bold; -fx-padding: 7 10; -fx-background-radius: 6; -fx-cursor: hand;"
+        );
+        resetFiltersBtn.setOnAction(e -> resetFilters());
+
         Button deleteBtn = new Button("Delete Selected");
         deleteBtn.setStyle(
                 "-fx-background-color: #fee2e2; -fx-text-fill: #b91c1c; " +
@@ -241,7 +284,7 @@ public class ProfileTab {
         );
         deleteBtn.setOnAction(e -> handleDelete());
 
-        HBox toolBar = new HBox(10, searchField, gradeFilterCombo, streamFilterCombo, deleteBtn);
+        HBox toolBar = new HBox(8, searchField, gradeFilterCombo, streamFilterCombo, resetFiltersBtn, deleteBtn);
         toolBar.setAlignment(Pos.CENTER_LEFT);
 
         studentTable = new TableView<>();
@@ -260,6 +303,7 @@ public class ProfileTab {
 
         filteredList = new FilteredList<>(masterList, row -> true);
         studentTable.setItems(filteredList);
+        updateDirectoryCount();
 
         searchField.textProperty().addListener((obs, o, n) -> applyFilters());
         gradeFilterCombo.valueProperty().addListener((obs, o, n) -> applyFilters());
@@ -274,8 +318,15 @@ public class ProfileTab {
             }
         });
 
-        tableCard.getChildren().addAll(tableHeading, toolBar, studentTable);
+        tableCard.getChildren().addAll(tableHeader, toolBar, studentTable);
         root.getItems().addAll(formScroll, tableCard);
+    }
+
+    private void resetFilters() {
+        searchField.clear();
+        gradeFilterCombo.setValue("All Grades");
+        streamFilterCombo.setValue("All Streams");
+        applyFilters();
     }
 
     private void applyFilters() {
@@ -299,6 +350,17 @@ public class ProfileTab {
             }
             return true;
         });
+        updateDirectoryCount();
+    }
+
+    private void updateDirectoryCount() {
+        int shown = filteredList.size();
+        int total = masterList.size();
+        if (shown == total) {
+            directoryCountLabel.setText(total + (total == 1 ? " learner" : " learners"));
+        } else {
+            directoryCountLabel.setText(shown + " of " + total + " learners");
+        }
     }
 
     private void handleSave() {
@@ -316,21 +378,40 @@ public class ProfileTab {
             return;
         }
 
+        LocalDate dob = dobPicker.getValue();
+        LocalDate dor = dorPicker.getValue() != null ? dorPicker.getValue() : LocalDate.now();
+        if (dob.isAfter(LocalDate.now())) {
+            AlertHelper.warn("Invalid Date of Birth", "Date of birth cannot be in the future.");
+            return;
+        }
+        if (dob.isAfter(dor)) {
+            AlertHelper.warn("Invalid Dates", "Date of birth cannot be after date of registration.");
+            return;
+        }
+
+        String email = emailField.getText().trim();
+        if (!email.isEmpty() && (!email.contains("@") || !email.contains("."))) {
+            AlertHelper.warn("Invalid Email", "Enter a valid email address or leave email blank.");
+            return;
+        }
+
         boolean isNew = editingRegNo == null;
+        String regNo = isNew ? registrationNoField.getText().trim() : editingRegNo;
+
         StudentRow row = new StudentRow(
-                registrationNoField.getText().trim(),
+                regNo,
                 assessmentNumberField.getText().trim(),
                 firstNameField.getText().trim(),
                 secondNameField.getText().trim(),
                 surnameField.getText().trim(),
                 genderCombo.getValue(),
-                dobPicker.getValue(),
-                dorPicker.getValue() != null ? dorPicker.getValue() : LocalDate.now(),
+                dob,
+                dor,
                 parentNameField.getText().trim(),
                 gradeCombo.getValue(),
                 streamCombo.getValue(),
                 phoneField.getText().trim(),
-                emailField.getText().trim(),
+                email,
                 addressField.getText().trim(),
                 classTeacherField.getText().trim(),
                 isNew
@@ -339,7 +420,17 @@ public class ProfileTab {
         if (onSaveStudent != null) {
             onSaveStudent.accept(row);
         } else {
-            if (isNew) masterList.add(0, row);
+            if (isNew) {
+                masterList.add(0, row);
+            } else {
+                for (int i = 0; i < masterList.size(); i++) {
+                    if (masterList.get(i).registrationNo().equalsIgnoreCase(regNo)) {
+                        masterList.set(i, row);
+                        break;
+                    }
+                }
+            }
+            updateDirectoryCount();
             resetForm();
         }
     }
@@ -355,6 +446,7 @@ public class ProfileTab {
                 onDeleteStudent.accept(selected);
             } else {
                 masterList.remove(selected);
+                updateDirectoryCount();
                 resetForm();
             }
         }
@@ -435,6 +527,10 @@ public class ProfileTab {
 
     public void setOnGenerateNextRegNo(Runnable onGenerateNextRegNo) {
         this.onGenerateNextRegNo = onGenerateNextRegNo;
+    }
+
+    public void setOnBackToDashboard(Runnable onBackToDashboard) {
+        this.onBackToDashboard = onBackToDashboard;
     }
 
     public Node getRoot() {

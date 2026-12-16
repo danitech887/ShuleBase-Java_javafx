@@ -33,7 +33,7 @@ import java.util.function.Consumer;
  * {@code LearningAreaMark} ({@code learning_area_marks}), {@code LearnerCompetency} ({@code learner_competency}),
  * and {@code ReportCardComment} ({@code report_card_comment}).
  */
-public class AcademicsTab {
+public class StudentAcademicsView {
     public record AcademicRow(
             long id,
             String registrationNo,
@@ -156,7 +156,7 @@ public class AcademicsTab {
     private Consumer<CompetencyRow> onSaveCompetency;
     private Consumer<String[]> onSaveReportComment; // [term, year, classTeacherComment, headteacherComment]
 
-    public AcademicsTab() {
+    public StudentAcademicsView() {
         root = new VBox(12);
         root.setPadding(new Insets(16));
         root.setStyle("-fx-background-color: #f8fafc;");

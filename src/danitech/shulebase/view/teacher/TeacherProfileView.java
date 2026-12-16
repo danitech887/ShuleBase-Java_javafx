@@ -13,10 +13,9 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
 import java.time.LocalDate;
-import java.util.Locale;
 import java.util.function.Consumer;
 
-public class ProfileTab {
+public class TeacherProfileView {
     public record TeacherRow(
             int id,
             String registration_no,
@@ -60,7 +59,7 @@ public class ProfileTab {
     private Consumer<TeacherRow> onTeacherSelected;
     private Runnable onGenerateNextRegNo;
 
-    public ProfileTab() {
+    public TeacherProfileView() {
         root = new SplitPane();
         root.setDividerPositions(0.35);
         root.setStyle("-fx-background-color: #f8fafc;");

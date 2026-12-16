@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-public class RoleTab {
+public class TeacherRoleView {
     public record TeacherRoleRow(
             int id,
             String staffId,
@@ -74,7 +74,7 @@ public class RoleTab {
     private Consumer<TeacherRoleRow> onSaveAssignment;
     private Consumer<TeacherRoleRow> onDeleteAssignment;
 
-    public RoleTab() {
+    public TeacherRoleView() {
         root = new SplitPane();
         root.setDividerPositions(0.35);
         root.setStyle("-fx-background-color: #f8fafc;");

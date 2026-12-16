@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 /**
  * Student daily attendance view aligned with {@code StudentAttendance} ({@code student_attendance}).
  */
-public class AttendanceTab {
+public class StudentAttendanceView {
     public record AttendanceRow(
             int id,
             String registrationNo,
@@ -70,7 +70,7 @@ public class AttendanceTab {
     private Consumer<AttendanceRow> onDeleteAttendance;
     private BiConsumer<LocalDate, LocalDate> onDateRangeChanged;
 
-    public AttendanceTab() {
+    public StudentAttendanceView() {
         root = new VBox(14);
         root.setPadding(new Insets(16));
         root.setStyle("-fx-background-color: #f8fafc;");

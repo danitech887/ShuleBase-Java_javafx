@@ -28,7 +28,7 @@ import java.util.function.Consumer;
 /**
  * Student fee payments & verification view aligned with {@code Fee} ({@code fee}).
  */
-public class FeeTab {
+public class StudentFeeView {
     public record PaymentRow(
             long id,
             String registrationNo,
@@ -70,7 +70,7 @@ public class FeeTab {
     private Consumer<PaymentRow> onDeletePayment;
     private BiConsumer<PaymentRow, String> onUpdateStatus;
 
-    public FeeTab() {
+    public StudentFeeView() {
         root = new VBox(14);
         root.setPadding(new Insets(16));
         root.setStyle("-fx-background-color: #f8fafc;");

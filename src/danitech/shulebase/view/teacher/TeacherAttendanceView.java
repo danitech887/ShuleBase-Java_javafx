@@ -18,7 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-public class AttendanceTab {
+public class TeacherAttendanceView {
     public record TeacherAttendanceRow(
             int id,
             String staffId,
@@ -66,7 +66,7 @@ public class AttendanceTab {
     private Consumer<TeacherAttendanceRow> onDeleteAttendance;
     private BiConsumer<LocalDate, LocalDate> onDateRangeChanged;
 
-    public AttendanceTab() {
+    public TeacherAttendanceView() {
         root = new VBox(14);
         root.setPadding(new Insets(16));
         root.setStyle("-fx-background-color: #f8fafc;");

@@ -47,19 +47,20 @@ public class DashboardDao {
             String studentFilter = buildStudentWhere(grade, stream);
 
             int totalStudents = 0, male = 0, female = 0;
-            String genderSql = "SELECT gender, COUNT(*) AS cnt FROM " + StudentInfo.TABLE_NAME +
-                    " WHERE school_id = ?" + studentFilter + " GROUP BY gender";
+            String genderSql = "SELECT LOWER(TRIM(COALESCE(gender, ''))) AS g_norm, COUNT(*) AS cnt " +
+                    "FROM " + StudentInfo.TABLE_NAME +
+                    " WHERE school_id = ?" + studentFilter + " GROUP BY g_norm";
             try (PreparedStatement ps = conn.prepareStatement(genderSql)) {
                 int idx = 1;
                 ps.setLong(idx++, schoolId);
-                idx = bindStudentParams(ps, idx, grade, stream);
+                bindStudentParams(ps, idx, grade, stream);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        String g = rs.getString("gender");
+                        String g = rs.getString("g_norm");
                         int cnt = rs.getInt("cnt");
                         totalStudents += cnt;
-                        if ("Male".equalsIgnoreCase(g)) male += cnt;
-                        else if ("Female".equalsIgnoreCase(g)) female += cnt;
+                        if ("male".equals(g) || "m".equals(g)) male += cnt;
+                        else if ("female".equals(g) || "f".equals(g)) female += cnt;
                     }
                 }
             }
@@ -73,7 +74,10 @@ public class DashboardDao {
                 bindStudentParams(ps, idx, grade, stream);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        perGrade.put(rs.getString("grade"), rs.getInt("cnt"));
+                        String gName = rs.getString("grade");
+                        if (gName != null && !gName.isBlank()) {
+                            perGrade.put(gName, rs.getInt("cnt"));
+                        }
                     }
                 }
             }
@@ -82,18 +86,19 @@ public class DashboardDao {
                     "SELECT COUNT(*) FROM " + TeacherInfo.TABLE_NAME + " WHERE school_id = ?", schoolId);
             int teachersOnLeave = scalarInt(conn,
                     "SELECT COUNT(DISTINCT teacher_id) FROM " + TeacherLeave.TABLE_NAME +
-                            " WHERE school_id = ? AND status = 'Approved' AND CURRENT_DATE BETWEEN start_date AND end_date",
+                            " WHERE school_id = ? AND LOWER(status) = 'approved' AND CURRENT_DATE BETWEEN start_date AND end_date",
                     schoolId);
             int classTeachers = scalarInt(conn,
                     "SELECT COUNT(DISTINCT registration_no) FROM " + TeachersRole.TABLE_NAME +
-                            " WHERE school_id = ? AND LOWER(type_of_teacher) = 'class teacher'",
+                            " WHERE school_id = ? AND LOWER(TRIM(type_of_teacher)) = 'class teacher'",
                     schoolId);
 
             // Fee collected (Confirmed payments)
             StringBuilder feeSql = new StringBuilder(
                     "SELECT COALESCE(SUM(f.amount), 0) FROM " + Fee.TABLE_NAME + " f " +
-                            "JOIN " + StudentInfo.TABLE_NAME + " s ON s.registration_no = f.registration_no_id " +
-                            "WHERE f.school_id = ? AND f.status = 'Confirmed'"
+                            "JOIN " + StudentInfo.TABLE_NAME + " s " +
+                            "ON s.registration_no = f.registration_no_id AND s.school_id = f.school_id " +
+                            "WHERE f.school_id = ? AND LOWER(f.status) = 'confirmed'"
             );
             if (year != null) feeSql.append(" AND f.year = ?");
             if (term != null && !term.isBlank()) feeSql.append(" AND f.term = ?");
@@ -116,11 +121,13 @@ public class DashboardDao {
             // Expected fee across matching students
             StringBuilder expSql = new StringBuilder(
                     "SELECT COALESCE(SUM(g.expected_fee), 0) FROM " + StudentInfo.TABLE_NAME + " s " +
-                            "LEFT JOIN " + GradeFeeConfig.TABLE_NAME + " g ON g.school_id = s.school_id AND g.grade = s.grade " +
+                            "LEFT JOIN " + GradeFeeConfig.TABLE_NAME + " g " +
+                            "ON g.school_id = s.school_id AND g.grade = s.grade " +
                             "WHERE s.school_id = ?"
             );
             if (grade != null && !grade.isBlank()) expSql.append(" AND s.grade = ?");
             if (stream != null && !stream.isBlank()) expSql.append(" AND s.stream = ?");
+
             double feeExpected = 0;
             try (PreparedStatement ps = conn.prepareStatement(expSql.toString())) {
                 int idx = 1;
@@ -134,13 +141,17 @@ public class DashboardDao {
 
             // Today's student attendance
             int presentToday = 0, absentToday = 0;
-            String attSql = "SELECT a.status, COUNT(*) AS cnt FROM " + StudentAttendance.TABLE_NAME + " a " +
-                    "JOIN " + StudentInfo.TABLE_NAME + " s ON s.registration_no = a.registration_no_id " +
-                    "WHERE a.school_id = ? AND a.date_of_attendance = ?" +
-                    (grade != null && !grade.isBlank() ? " AND s.grade = ?" : "") +
-                    (stream != null && !stream.isBlank() ? " AND s.stream = ?" : "") +
-                    " GROUP BY a.status";
-            try (PreparedStatement ps = conn.prepareStatement(attSql)) {
+            StringBuilder attSql = new StringBuilder(
+                    "SELECT LOWER(TRIM(a.status)) AS st_norm, COUNT(*) AS cnt FROM " + StudentAttendance.TABLE_NAME + " a " +
+                            "JOIN " + StudentInfo.TABLE_NAME + " s " +
+                            "ON s.registration_no = a.registration_no_id AND s.school_id = a.school_id " +
+                            "WHERE a.school_id = ? AND a.date_of_attendance = ?"
+            );
+            if (grade != null && !grade.isBlank()) attSql.append(" AND s.grade = ?");
+            if (stream != null && !stream.isBlank()) attSql.append(" AND s.stream = ?");
+            attSql.append(" GROUP BY st_norm");
+
+            try (PreparedStatement ps = conn.prepareStatement(attSql.toString())) {
                 int idx = 1;
                 ps.setLong(idx++, schoolId);
                 ps.setDate(idx++, Date.valueOf(LocalDate.now()));
@@ -148,15 +159,15 @@ public class DashboardDao {
                 if (stream != null && !stream.isBlank()) ps.setString(idx++, stream);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        String st = rs.getString("status");
+                        String st = rs.getString("st_norm");
                         int cnt = rs.getInt("cnt");
-                        if ("Present".equalsIgnoreCase(st) || "Late".equalsIgnoreCase(st)) presentToday += cnt;
-                        else if ("Absent".equalsIgnoreCase(st)) absentToday += cnt;
+                        if ("present".equals(st) || "late".equals(st)) presentToday += cnt;
+                        else if ("absent".equals(st)) absentToday += cnt;
                     }
                 }
             }
 
-            List<ActivityItem> activities = loadRecentActivities(conn, schoolId);
+            List<ActivityItem> activities = loadRecentActivities(conn, schoolId, year, term, grade, stream);
             return new DashboardStats(
                     totalStudents, male, female,
                     totalTeachers, teachersOnLeave, classTeachers,
@@ -167,16 +178,35 @@ public class DashboardDao {
         }
     }
 
-    private List<ActivityItem> loadRecentActivities(Connection conn, long schoolId) throws SQLException {
+    private List<ActivityItem> loadRecentActivities(
+            Connection conn, long schoolId, Integer year, String term, String grade, String stream) throws SQLException {
         List<ActivityItem> items = new ArrayList<>();
-        String feeSql = "SELECT f.date_of_payment, f.registration_no_id, f.mode_of_payment, f.amount, f.status " +
-                "FROM " + Fee.TABLE_NAME + " f WHERE f.school_id = ? ORDER BY f.id DESC LIMIT 5";
-        try (PreparedStatement ps = conn.prepareStatement(feeSql)) {
-            ps.setLong(1, schoolId);
+
+        StringBuilder feeSql = new StringBuilder(
+                "SELECT f.date_of_payment, f.registration_no_id, f.mode_of_payment, f.amount, f.status " +
+                        "FROM " + Fee.TABLE_NAME + " f " +
+                        "JOIN " + StudentInfo.TABLE_NAME + " s " +
+                        "ON s.registration_no = f.registration_no_id AND s.school_id = f.school_id " +
+                        "WHERE f.school_id = ?"
+        );
+        if (year != null) feeSql.append(" AND f.year = ?");
+        if (term != null && !term.isBlank()) feeSql.append(" AND f.term = ?");
+        if (grade != null && !grade.isBlank()) feeSql.append(" AND s.grade = ?");
+        if (stream != null && !stream.isBlank()) feeSql.append(" AND s.stream = ?");
+        feeSql.append(" ORDER BY f.id DESC LIMIT 5");
+
+        try (PreparedStatement ps = conn.prepareStatement(feeSql.toString())) {
+            int idx = 1;
+            ps.setLong(idx++, schoolId);
+            if (year != null) ps.setInt(idx++, year);
+            if (term != null && !term.isBlank()) ps.setString(idx++, term);
+            if (grade != null && !grade.isBlank()) ps.setString(idx++, grade);
+            if (stream != null && !stream.isBlank()) ps.setString(idx++, stream);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
+                    Date payDate = rs.getDate("date_of_payment");
                     items.add(new ActivityItem(
-                            String.valueOf(rs.getDate("date_of_payment")),
+                            payDate != null ? payDate.toString() : "",
                             "Fee Payment",
                             "Student " + rs.getString("registration_no_id") + " via " + rs.getString("mode_of_payment"),
                             String.format("KES %,.2f (%s)", rs.getDouble("amount"), rs.getString("status"))
@@ -185,14 +215,27 @@ public class DashboardDao {
             }
         }
 
-        String leaveSql = "SELECT date_of_leave, student_id, reason, status FROM " + LeaveManagement.TABLE_NAME +
-                " WHERE school_id = ? ORDER BY id DESC LIMIT 5";
-        try (PreparedStatement ps = conn.prepareStatement(leaveSql)) {
-            ps.setLong(1, schoolId);
+        StringBuilder leaveSql = new StringBuilder(
+                "SELECT l.date_of_leave, l.student_id, l.reason, l.status " +
+                        "FROM " + LeaveManagement.TABLE_NAME + " l " +
+                        "JOIN " + StudentInfo.TABLE_NAME + " s " +
+                        "ON s.registration_no = l.student_id AND s.school_id = l.school_id " +
+                        "WHERE l.school_id = ?"
+        );
+        if (grade != null && !grade.isBlank()) leaveSql.append(" AND s.grade = ?");
+        if (stream != null && !stream.isBlank()) leaveSql.append(" AND s.stream = ?");
+        leaveSql.append(" ORDER BY l.id DESC LIMIT 5");
+
+        try (PreparedStatement ps = conn.prepareStatement(leaveSql.toString())) {
+            int idx = 1;
+            ps.setLong(idx++, schoolId);
+            if (grade != null && !grade.isBlank()) ps.setString(idx++, grade);
+            if (stream != null && !stream.isBlank()) ps.setString(idx++, stream);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
+                    Date leaveDate = rs.getDate("date_of_leave");
                     items.add(new ActivityItem(
-                            String.valueOf(rs.getDate("date_of_leave")),
+                            leaveDate != null ? leaveDate.toString() : "",
                             "Student Leave",
                             "Student " + rs.getString("student_id") + " (" + rs.getString("reason") + ")",
                             rs.getString("status")

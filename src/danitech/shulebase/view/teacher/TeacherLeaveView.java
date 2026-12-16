@@ -17,7 +17,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-public class LeaveTab {
+public class TeacherLeaveView {
     public record TeacherLeaveRow(
             int id,
             String staffId,
@@ -56,7 +56,7 @@ public class LeaveTab {
     private Consumer<TeacherLeaveRow> onDeleteLeave;
     private BiConsumer<TeacherLeaveRow, String> onStatusChanged;
 
-    public LeaveTab() {
+    public TeacherLeaveView() {
         root = new SplitPane();
         root.setDividerPositions(0.35);
         root.setStyle("-fx-background-color: #f8fafc;");

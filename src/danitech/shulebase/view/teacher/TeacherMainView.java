@@ -20,10 +20,10 @@ public class TeacherMainView {
     private final TabPane tabPane;
     private final Label activeTeacherBadge;
 
-    private final ProfileTab profileView;
-    private final AttendanceTab attendanceView;
-    private final RoleTab roleView;
-    private final LeaveTab leaveView;
+    private final TeacherProfileView profileView;
+    private final TeacherAttendanceView attendanceView;
+    private final TeacherRoleView roleView;
+    private final TeacherLeaveView leaveView;
 //    private final TeachingProgressTab teachingProgressView;
 
     public TeacherMainView() {
@@ -52,10 +52,10 @@ public class TeacherMainView {
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
-        profileView = new ProfileTab();
-        attendanceView = new AttendanceTab();
-        roleView = new RoleTab();
-        leaveView = new LeaveTab();
+        profileView = new TeacherProfileView();
+        attendanceView = new TeacherAttendanceView();
+        roleView = new TeacherRoleView();
+        leaveView = new TeacherLeaveView();
 //        teachingProgressView = new TeachingProgressTab();
 
         tabPane.getTabs().addAll(
@@ -84,10 +84,10 @@ public class TeacherMainView {
         }
     }
 
-    public ProfileTab getProfileView() { return profileView; }
-    public AttendanceTab getAttendanceView() { return attendanceView; }
-    public RoleTab getRoleView() { return roleView; }
-    public LeaveTab getLeaveView() { return leaveView; }
+    public TeacherProfileView getProfileView() { return profileView; }
+    public TeacherAttendanceView getAttendanceView() { return attendanceView; }
+    public TeacherRoleView getRoleView() { return roleView; }
+    public TeacherLeaveView getLeaveView() { return leaveView; }
 //    public TeachingProgressTab getTeachingProgressView() { return teachingProgressView; }
     public TabPane getTabPane() { return tabPane; }
     public Parent getRoot() { return root; }

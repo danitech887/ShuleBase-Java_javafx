@@ -29,7 +29,7 @@ import java.util.function.Consumer;
 /**
  * Student leave view aligned with {@code LeaveManagement} ({@code student_leave}).
  */
-public class LeaveTab {
+public class StudentLeaveView {
     public record LeaveRow(
             long id,
             String studentId,
@@ -72,7 +72,7 @@ public class LeaveTab {
     private Consumer<LeaveRow> onDeleteLeave;
     private BiConsumer<LeaveRow, String> onStatusChanged;
 
-    public LeaveTab() {
+    public StudentLeaveView() {
         root = new SplitPane();
         root.setDividerPositions(0.35);
         root.setStyle("-fx-background-color: #f8fafc;");

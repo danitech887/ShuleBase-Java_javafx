@@ -24,6 +24,7 @@ import java.util.Map;
 public class MainShellView {
     public enum NavSection {
         DASHBOARD("Dashboard", ""),
+        STUDENT_DASHBOARD("Main View",""),
         STUDENT_DIRECTORY("Directory", "Students"),
         STUDENT_FEES("Fees", "Students"),
         STUDENT_ATTENDANCE("Attendance", "Students"),
@@ -94,6 +95,7 @@ public class MainShellView {
         VBox navigation = new VBox(4);
         navigation.getChildren().add(createNavigationButton(NavSection.DASHBOARD, false));
         addNavigationGroup(navigation, "Students",
+                NavSection.STUDENT_DASHBOARD,
                 NavSection.STUDENT_DIRECTORY, NavSection.STUDENT_FEES, NavSection.STUDENT_ATTENDANCE,
                 NavSection.STUDENT_ACADEMICS, NavSection.STUDENT_LEAVE);
         addNavigationGroup(navigation, "Teachers",
